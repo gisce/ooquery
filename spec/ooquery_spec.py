@@ -392,6 +392,30 @@ with description('The OOQuery object'):
             )
             expect(str(sel._select)).to(equal(str(sel2)))
 
+        with it('must look up aliases by field path for explicit joins'):
+            def dummy_fk(table, field):
+                return {
+                    'column_name': field,
+                    'foreign_table_name': 'table2',
+                    'foreign_column_name': 'id'
+                }
+
+            for join_type in (InnerJoin, LeftJoin):
+                q = OOQuery('table', dummy_fk)
+                code = join_type('table_2.code')
+                q.select(
+                    [join_type('table_2.name'), code],
+                    as_={'table_2.name': 't2_name', code: 't2_code'}
+                )
+
+                t = Table('table')
+                t2 = Table('table2')
+                join = t.join(t2, type_=join_type.type_)
+                join.condition = t.table_2 == t2.id
+                expected = join.select(t2.name.as_('t2_name'), t2.code.as_('t2_code'))
+                expect(tuple(q._select)).to(equal(tuple(expected)))
+                expect(tuple(q.where([]))).to(equal(tuple(expected)))
+
         with it('must support as with Aggregate fields'):
             q = OOQuery('table')
             sel = q.select(
